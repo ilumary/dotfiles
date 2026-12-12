@@ -28,7 +28,9 @@ opt.splitright     = true
 opt.swapfile       = false
 opt.undofile       = true
 opt.completeopt    = "menuone,noinsert,noselect"
+opt.clipboard:append("unnamedplus")
 opt.shortmess:append("c")
+opt.messagesopt = "wait:5000,history:500"
 
 -- ============================================================
 -- Autocmds
@@ -47,6 +49,8 @@ vim.api.nvim_create_autocmd("BufWritePre", {
 -- ============================================================
 -- keymaps
 -- ============================================================
+vim.g.mapleader = " "
+
 vim.keymap.set("n", "ff", ":GFiles<CR>",  { silent = true, desc = "Find git files" })
 vim.keymap.set("n", "fs", ":RG<CR>",      { silent = true, desc = "Ripgrep search" })
 vim.keymap.set("n", "fb", ":Buffers<CR>", { silent = true, desc = "Find open buffers" })
@@ -117,7 +121,41 @@ do
   end
 end
 
-require('vim._core.ui2').enable({})
+-- Experimental UI2: floating cmdline and messages
+vim.o.cmdheight = 1
+require("vim._core.ui2").enable({
+	enable = true,
+	msg = {
+		targets = {
+			[""] = "msg",
+			empty = "cmd",
+			bufwrite = "msg",
+			confirm = "cmd",
+			emsg = "pager",
+			echo = "msg",
+			echomsg = "msg",
+			echoerr = "pager",
+			completion = "cmd",
+			list_cmd = "pager",
+			lua_error = "pager",
+			lua_print = "msg",
+			progress = "pager",
+			rpc_error = "pager",
+			quickfix = "msg",
+			search_cmd = "cmd",
+			search_count = "cmd",
+			shell_cmd = "pager",
+			shell_err = "pager",
+			shell_out = "pager",
+			shell_ret = "msg",
+			undo = "msg",
+			verbose = "pager",
+			wildlist = "cmd",
+			wmsg = "msg",
+			typed_cmd = "cmd",
+		},
+	},
+})
 
 -- ============================================================
 -- lsp
@@ -132,7 +170,7 @@ vim.diagnostic.config({
     focusable = false,
     style     = "minimal",
     border    = "single",
-    source    = "always",
+    source    = true,
   },
 })
 
@@ -203,6 +241,20 @@ vim.lsp.config.rust_analyzer = {
 }
 vim.lsp.enable("rust_analyzer")
 
+-- enables or disables a rust feature and restarts the lsp. use like :RaFeature uring_backend
+-- to clear just type :RaFeature
+vim.api.nvim_create_user_command("RaFeature", function(opts)
+  local feats = opts.fargs
+  local ra = vim.lsp.config.rust_analyzer
+  ra.settings["rust-analyzer"].cargo =
+    vim.tbl_deep_extend("force", ra.settings["rust-analyzer"].cargo or {}, { features = feats })
+
+  local ids = vim.tbl_map(function(c) return c.id end,
+    vim.lsp.get_clients({ name = "rust_analyzer" }))
+  vim.lsp.stop_client(ids)
+  vim.defer_fn(function() vim.cmd("edit") end, 200)
+end, { nargs = "*", desc = "Set rust-analyzer cargo features and restart" })
+
 -- Bash
 vim.lsp.config.bashls = {
   cmd       = { "bash-language-server", "start" },
@@ -210,4 +262,3 @@ vim.lsp.config.bashls = {
   root_markers = { ".git" },
 }
 vim.lsp.enable("bashls")
-
